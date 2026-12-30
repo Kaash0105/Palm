@@ -1,0 +1,74 @@
+{
+  "task": "ganoderma",
+  "model_tag": "ganoderma_roboflow",
+  "variant": "dynamic",
+  "class_names": [
+    "Not_Ganoderma",
+    "Ganoderma"
+  ],
+  "positive_class_index": 1,
+  "threshold": 0.24,
+  "input": {
+    "shape": [
+      5,
+      224,
+      224,
+      3
+    ],
+    "dtype": "float32",
+    "layout": "channel_last",
+    "views": [
+      "global",
+      "top-left",
+      "top-right",
+      "bottom-left",
+      "bottom-right"
+    ]
+  },
+  "output": "logits for the classes; apply softmax and read index 1",
+  "preprocess": {
+    "base_size": 320,
+    "img_size": 224,
+    "crop_frac": 0.6,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "steps": "RGB, resize to base_size x base_size (bicubic), cut 5 views, resize each to img_size, /255, normalise"
+  },
+  "unit": "single cropped region around an annotated Ganoderma candidate (square, context=0.25)",
+  "dataset": "Roboflow Universe binus-ozszb/oil-palm-ganoderma-detection, version 3",
+  "window_frac": null,
+  "crop_mode": null,
+  "data_checks": {
+    "val_auc_from_size_and_sharpness": 0.8565264828407062,
+    "val_accuracy_from_size_and_sharpness": 0.823943661971831,
+    "test_auc_from_size_and_sharpness": 0.8072916666666666,
+    "test_accuracy_from_size_and_sharpness": 0.7916666666666666
+  },
+  "stage4": {
+    "pruned": true,
+    "prune_amount": 0.3,
+    "size_mb": 6.156696,
+    "val": {
+      "accuracy": 0.9612676056338029,
+      "macro_f1": 0.9612286689419796,
+      "precision": 0.9337748344370861,
+      "recall": 0.9929577464788732,
+      "auc": 0.9781293394167824
+    },
+    "test": {
+      "accuracy": 0.9305555555555556,
+      "macro_f1": 0.9303405572755419,
+      "precision": 0.8875,
+      "recall": 0.9861111111111112,
+      "auc": 0.9658564814814815
+    }
+  }
+}
