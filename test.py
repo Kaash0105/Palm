@@ -314,7 +314,6 @@ def pick_pictures(name):
     if source != "camera":
         return st.file_uploader(CHECKS[name][1], type=["jpg", "jpeg", "png"],
                                 accept_multiple_files=True, key=name) or []
-    st.caption("Press the round button to take a picture. " + CHECKS[name][1].split(": ")[1].capitalize() + ".")
     shot = shutter_camera(key=f"camera_{name}")
     if shot is None:
         return []
