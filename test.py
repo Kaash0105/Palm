@@ -1,15 +1,17 @@
+import base64
 import hashlib
 import html
 import io
 import json
+import tempfile
 import threading
 from pathlib import Path
 from streamlit_option_menu import option_menu
 import numpy as np
 import streamlit as st
+import streamlit.components.v1 as components
 from ai_edge_litert.interpreter import Interpreter
 from PIL import Image, ImageOps
-from streamlit_back_camera_input import back_camera_input
 
 HERE = Path(__file__).parent
 st.set_page_config(page_title="PalmDx AI", page_icon="🌴", layout="centered")
@@ -218,6 +220,92 @@ def show_results(name, run):
 SOURCES = {"upload": ":material/upload_file:", "camera": ":material/photo_camera:"}
 
 
+# Back camera with a round shutter button. The page is written to a temp folder at start-up,
+# so the app stays a single file.
+CAMERA_HTML = """<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; text-align: center; font-family: sans-serif; }
+  video { width: 100%; max-width: 500px; border-radius: 16px; display: block; margin: 0 auto; }
+  button {
+      width: 72px; height: 72px; border-radius: 50%; padding: 0; cursor: pointer;
+      margin: 14px auto 6px; display: block;
+      background: #FFFFFF; border: 4px solid #22C55E; box-shadow: inset 0 0 0 4px #07130F;
+      -webkit-tap-highlight-color: transparent;
+  }
+  button:active { transform: scale(.92); background: #A7F3D0; }
+  button:focus-visible { outline: 3px solid #5EEAD4; outline-offset: 3px; }
+  button:disabled { opacity: .4; cursor: default; }
+  p { color: #FCD34D; font-size: 14px; }
+</style>
+</head>
+<body>
+<video id="video" autoplay playsinline muted></video>
+<button id="shutter" type="button" aria-label="Take picture" title="Take picture" disabled></button>
+<p id="message" hidden></p>
+<canvas id="canvas" hidden></canvas>
+<script>
+  const video = document.getElementById("video");
+  const shutter = document.getElementById("shutter");
+  const message = document.getElementById("message");
+  const canvas = document.getElementById("canvas");
+  let started = false;
+
+  function send(type, data) {
+      window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: type}, data), "*");
+  }
+  function resize() {
+      send("streamlit:setFrameHeight", {height: document.body.scrollHeight});
+  }
+  function fail() {
+      video.hidden = true;
+      message.hidden = false;
+      message.textContent = "Camera unavailable. Allow camera access in your browser, then reload the page.";
+      resize();
+  }
+  function takePicture() {
+      if (!video.videoWidth) return;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      send("streamlit:setComponentValue", {value: canvas.toDataURL("image/png"), dataType: "json"});
+  }
+
+  shutter.addEventListener("click", takePicture);
+  video.addEventListener("click", takePicture);  // tapping the video still works
+  video.addEventListener("loadedmetadata", () => { shutter.disabled = false; resize(); });
+  new ResizeObserver(resize).observe(document.body);
+
+  window.addEventListener("message", event => {
+      if (event.data.type !== "streamlit:render" || started) return;
+      started = true;
+      if (!navigator.mediaDevices) return fail();
+      navigator.mediaDevices.getUserMedia({video: {facingMode: "environment", advanced: [{focusMode: "continuous"}]}})
+          .then(stream => { video.srcObject = stream; })
+          .catch(fail);
+  });
+  send("streamlit:componentReady", {apiVersion: 1});
+</script>
+</body>
+</html>
+"""
+
+CAMERA_DIR = Path(tempfile.gettempdir()) / "palmdx_shutter_camera"
+CAMERA_DIR.mkdir(exist_ok=True)
+(CAMERA_DIR / "index.html").write_text(CAMERA_HTML, encoding="utf-8")
+_camera_component = components.declare_component("shutter_camera", path=str(CAMERA_DIR))
+
+
+def shutter_camera(key):
+    """Returns the captured picture as BytesIO, or None before the first shot."""
+    data = _camera_component(key=key, default=None)
+    if data is None:
+        return None
+    return io.BytesIO(base64.b64decode(data.split(",")[1]))
+
+
 def pick_pictures(name):
     """Icon toggle between the file uploader and the back camera."""
     source = st.segmented_control(
@@ -226,8 +314,8 @@ def pick_pictures(name):
     if source != "camera":
         return st.file_uploader(CHECKS[name][1], type=["jpg", "jpeg", "png"],
                                 accept_multiple_files=True, key=name) or []
-    st.caption("Tap the video to take a picture. " + CHECKS[name][1].split(": ")[1].capitalize() + ".")
-    shot = back_camera_input(key=f"camera_{name}")
+    st.caption("Press the round button to take a picture. " + CHECKS[name][1].split(": ")[1].capitalize() + ".")
+    shot = shutter_camera(key=f"camera_{name}")
     if shot is None:
         return []
     data = shot.getvalue()
