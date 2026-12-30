@@ -1,0 +1,6 @@
+streamlit
+streamlit-option-menu
+streamlit-back-camera-input
+ai-edge-litert
+numpy
+pillow
