@@ -532,5 +532,5 @@ st.divider()
 
 st.caption(
     "Powered by MobileNetV3-Large + Bi-LSTM • "
-    "TensorFlow Lite • Screening aid only"
+    "TFLite • Screening aid only"
 )
