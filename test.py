@@ -461,10 +461,10 @@ st.markdown(
     '''
     <div class="brand">
     <div class="logo" style="text-align: center;">
-        🌴 PalmDx AI
+        PalmDx AI
     </div>
     <div class="tag" style="text-align: center;">
-        OIL PALM DISEASE DIAGNOSTIC SYSTEM
+        OIL PALM & GANODERMA DISEASE DIAGNOSTIC SYSTEM
     </div>
     </div>
     ''',
